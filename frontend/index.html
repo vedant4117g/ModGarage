@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ModGarage — Custom Car Studio</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: radial-gradient(circle at top right, #1e1014 0%, #090b10 45%, #050608 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    header {
+      max-width: 1180px;
+      margin: 0 auto 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 14px;
+    }
+    .logo { font-size: 1.7rem; font-weight: 900; letter-spacing: 2px; }
+    .logo span { color: #ff3b3f; }
+    .tagline { font-size: 0.85rem; color: #94a3b8; letter-spacing: 1px; text-transform: uppercase; }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 24px;
+    }
+
+    .glass-card {
+      background: rgba(18, 22, 31, 0.78);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Car Stage + Cinematic Sweep Animation */
+    .car-stage {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #07090d;
+      margin-bottom: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .car-stage::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 20%, rgba(255, 59, 63, 0.35) 50%, transparent 80%);
+      transform: translateX(-100%);
+      pointer-events: none;
+    }
+    .car-stage.sweep::after {
+      animation: lightSweep 0.65s ease;
+    }
+    @keyframes lightSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .car-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease, opacity 0.35s ease;
+    }
+    .car-stage img.swapping {
+      opacity: 0.25;
+      transform: scale(1.07);
+      filter: blur(6px) brightness(0.7);
+    }
+
+    .badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: rgba(9, 11, 16, 0.8);
+      border: 1px solid #ff3b3f;
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      box-shadow: 0 0 16px rgba(255, 59, 63, 0.4);
+      z-index: 2;
+    }
+
+    .car-tabs { display: flex; gap: 10px; margin-bottom: 18px; }
+    .car-tab {
+      flex: 1;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #cbd5e1;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: all 0.25s ease;
+    }
+    .car-tab:hover { border-color: #ff3b3f; color: #fff; }
+    .car-tab.active {
+      background: linear-gradient(135deg, #ff3b3f, #b91c1c);
+      border-color: #ff3b3f;
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(255, 59, 63, 0.35);
+      transform: translateY(-2px);
+    }
+
+    /* Live Meters */
+    .meters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .meter-box {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .meter-box span { display: block; font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; }
+    .meter-box strong { font-size: 1.55rem; color: #fff; display: block; margin-top: 4px; }
+    .meter-box.hp strong { color: #22c55e; }
+    .hp-bar-bg { width: 100%; height: 6px; background: #1e293b; border-radius: 99px; margin-top: 8px; overflow: hidden; }
+    .hp-bar-fill { height: 100%; background: linear-gradient(90deg, #16a34a, #4ade80); width: 50%; transition: width 0.5s ease; }
+
+    /* Mods Panel */
+    h2 { font-size: 1.15rem; margin-bottom: 14px; letter-spacing: 0.5px; }
+    .mod-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .mod-item:hover { border-color: rgba(255, 59, 63, 0.6); transform: translateX(3px); }
+    .mod-item.selected {
+      background: rgba(255, 59, 63, 0.12);
+      border-color: #ff3b3f;
+      box-shadow: 0 0 18px rgba(255, 59, 63, 0.18);
+    }
+    .mod-info { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+    .mod-info input { accent-color: #ff3b3f; transform: scale(1.2); }
+    .mod-meta { text-align: right; font-size: 0.85rem; color: #e2e8f0; }
+    .mod-meta .hp-tag { color: #4ade80; display: block; font-size: 0.78rem; font-weight: 700; }
+
+    .form-group { margin-top: 16px; display: grid; gap: 10px; }
+    input[type="text"], input[type="tel"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(9, 11, 16, 0.8);
+      color: #fff;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="tel"]:focus { border-color: #ff3b3f; }
+
+    button.submit-btn {
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #ff3b3f, #dc2626);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 8px 25px rgba(255, 59, 63, 0.35);
+    }
+    button.submit-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(255, 59, 63, 0.5); }
+    #status { margin-top: 12px; font-size: 0.9rem; text-align: center; font-weight: 600; }
+
+    @media (max-width: 860px) { .container { grid-template-columns: 1fr; } .car-stage { height: 260px; } }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">MOD<span>GARAGE</span></div>
+    <div class="tagline">Custom Car Modification Studio</div>
+  </header>
+
+  <div class="container">
+    <!-- Left Panel -->
+    <div class="glass-card">
+      <div class="car-stage" id="car-stage">
+        <span class="badge" id="active-label">Stock Build</span>
+        <img id="car-image" src="" alt="Car Preview" />
+      </div>
+
+      <div class="car-tabs" id="car-tabs"></div>
+
+      <div class="meters">
+        <div class="meter-box">
+          <span>Estimated Build Cost</span>
+          <strong id="total-price">₹0</strong>
+        </div>
+        <div class="meter-box hp">
+          <span>Estimated Output</span>
+          <strong id="total-hp">0 HP</strong>
+          <div class="hp-bar-bg"><div class="hp-bar-fill" id="hp-bar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="glass-card">
+      <h2>Configure Your Build</h2>
+      <div id="mods-list"></div>
+
+      <div class="form-group">
+        <input type="text" id="cust-name" placeholder="Full Name" />
+        <input type="tel" id="cust-phone" placeholder="Mobile Number" />
+      </div>
+      <button class="submit-btn" onclick="submitBuild()">REQUEST CUSTOM BUILD</button>
+      <div id="status"></div>
+    </div>
+  </div>
+
+  <script>
+    const carImages = {
+      m340i: {
+        stock: "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=1200&q=85",
+        wrap: "https://images.unsplash.com/photo-1617531653332-bd46c24f2068?auto=format&fit=crop&w=1200&q=85",
+        alloy: "https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=1200&q=85",
+        spoiler: "https://images.unsplash.com/photo-1607853554439-0069ec0f29b6?auto=format&fit=crop&w=1200&q=85"
+      },
+      mustang: {
+        stock: "https://images.unsplash.com/photo-1584345604476-8ec5e12e42dd?auto=format&fit=crop&w=1200&q=85",
+        wrap: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=1200&q=85",
+        alloy: "https://images.unsplash.com/photo-1547744152-14d985cb937f?auto=format&fit=crop&w=1200&q=85",
+        spoiler: "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1200&q=85"
+      },
+      fortuner: {
+        stock: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1200&q=85",
+        wrap: "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=85",
+        alloy: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1200&q=85",
+        spoiler: "https://images.unsplash.com/photo-1542362567-b07e54358753?auto=format&fit=crop&w=1200&q=85"
+      }
+    };
+
+    const cars = [
+      { id: "m340i", name: "BMW M340i", basePrice: 7500000, baseHp: 374 },
+      { id: "mustang", name: "Ford Mustang GT", basePrice: 8000000, baseHp: 450 },
+      { id: "fortuner", name: "Toyota Fortuner", basePrice: 4500000, baseHp: 201 }
+    ];
+
+    const mods = [
+      { id: "alloy", name: '20" Forged Alloy Wheels', price: 180000, hp: 0 },
+      { id: "wrap", name: "Matte Black Stealth Wrap", price: 120000, hp: 0 },
+      { id: "spoiler", name: "Carbon Fiber Rear Spoiler", price: 65000, hp: 5 },
+      { id: "exhaust", name: "Performance Exhaust System", price: 220000, hp: 22 },
+      { id: "tune", name: "Stage-1 ECU Tune", price: 85000, hp: 45 }
+    ];
+
+    let selectedCar = cars[0];
+    let selectedMods = new Set();
+    let currentPrice = 0;
+    let currentHp = 0;
+
+    function animateValue(id, start, end, duration, formatter) {
+      const el = document.getElementById(id);
+      const startTime = performance.now();
+      function update(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const value = Math.floor(start + (end - start) * progress);
+        el.textContent = formatter(value);
+        if (progress < 1) requestAnimationFrame(update);
+      }
+      requestAnimationFrame(update);
+    }
+
+    function swapImage(src, labelText) {
+      const stage = document.getElementById("car-stage");
+      const img = document.getElementById("car-image");
+      const badge = document.getElementById("active-label");
+
+      stage.classList.remove("sweep");
+      void stage.offsetWidth;
+      stage.classList.add("sweep");
+      img.classList.add("swapping");
+
+      setTimeout(() => {
+        img.src = src;
+        badge.textContent = labelText;
+        img.classList.remove("swapping");
+      }, 240);
+    }
+
+    function updatePreviewImage() {
+      const set = carImages[selectedCar.id];
+      if (selectedMods.has("wrap")) swapImage(set.wrap, "Matte Black Wrap");
+      else if (selectedMods.has("alloy")) swapImage(set.alloy, "Forged Alloy Wheels");
+      else if (selectedMods.has("spoiler")) swapImage(set.spoiler, "Carbon Spoiler");
+      else swapImage(set.stock, "Stock Build");
+    }
+
+    function updateSummary() {
+      let targetPrice = selectedCar.basePrice;
+      let targetHp = selectedCar.baseHp;
+      mods.forEach(m => {
+        if (selectedMods.has(m.id)) {
+          targetPrice += m.price;
+          targetHp += m.hp;
+        }
+      });
+
+      animateValue("total-price", currentPrice, targetPrice, 350, v => "₹" + v.toLocaleString("en-IN"));
+      animateValue("total-hp", currentHp, targetHp, 350, v => v + " HP");
+      currentPrice = targetPrice;
+      currentHp = targetHp;
+
+      const hpPercent = Math.min((targetHp / 550) * 100, 100);
+      document.getElementById("hp-bar").style.width = hpPercent + "%";
+    }
+
+    function renderUI() {
+      document.getElementById("car-tabs").innerHTML = cars.map(c =>
+        `<button class="car-tab ${c.id === selectedCar.id ? 'active' : ''}" onclick="selectCar('${c.id}')">${c.name}</button>`
+      ).join("");
+
+      document.getElementById("mods-list").innerHTML = mods.map(m => `
+        <label class="mod-item ${selectedMods.has(m.id) ? 'selected' : ''}">
+          <div class="mod-info">
+            <input type="checkbox" ${selectedMods.has(m.id) ? 'checked' : ''} onchange="toggleMod('${m.id}')" />
+            <span>${m.name}</span>
+          </div>
+          <div class="mod-meta">
+            <span>+₹${m.price.toLocaleString("en-IN")}</span>
+            ${m.hp > 0 ? `<span class="hp-tag">+${m.hp} HP</span>` : ''}
+          </div>
+        </label>
+      `).join("");
+
+      updateSummary();
+      updatePreviewImage();
+    }
+
+    function selectCar(id) {
+      selectedCar = cars.find(c => c.id === id);
+      renderUI();
+    }
+
+    function toggleMod(id) {
+      if (selectedMods.has(id)) selectedMods.delete(id);
+      else selectedMods.add(id);
+      renderUI();
+    }
+
+    async function submitBuild() {
+      const name = document.getElementById("cust-name").value.trim();
+      const phone = document.getElementById("cust-phone").value.trim();
+      const status = document.getElementById("status");
+      if (!name || !phone) {
+        status.style.color = "#ff3b3f";
+        status.textContent = "Please enter your name and mobile number.";
+        return;
+      }
+      try {
+        const res = await fetch("/api/requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customerName: name,
+            phone: phone,
+            carId: selectedCar.id,
+            modIds: Array.from(selectedMods)
+          })
+        });
+        const data = await res.json();
+        status.style.color = "#4ade80";
+        status.textContent = `Build Submitted! ID: ${data.buildId} (${data.status})`;
+      } catch (e) {
+        status.style.color = "#facc15";
+        status.textContent = "Backend not connected yet — UI preview works!";
+      }
+    }
+
+    renderUI();
+  </script>
+</body>
+</html>
