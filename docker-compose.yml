@@ -1,0 +1,36 @@
+services:
+  mariadb:
+    image: mariadb:11
+    restart: always
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpassword
+      MARIADB_DATABASE: modgarage_db
+      MARIADB_USER: modgarage
+      MARIADB_PASSWORD: modgarage123
+  mods-catalog-svc:
+    image: vedant4117g/modgarage-catalog:latest
+    restart: always
+    ports:
+      - "8081:8081"
+  build-request-svc:
+    image: vedant4117g/modgarage-request:latest
+    restart: always
+    ports:
+      - "8082:8082"
+    depends_on:
+      - mariadb
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/modgarage_db
+      SPRING_DATASOURCE_USERNAME: modgarage
+      SPRING_DATASOURCE_PASSWORD: modgarage123
+  frontend:
+    image: vedant4117g/modgarage-frontend:latest
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - mods-catalog-svc
+      - build-request-svc
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
