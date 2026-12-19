@@ -1,0 +1,184 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: my-pv
+spec:
+  capacity:
+    storage: 5Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  csi:
+    driver: ebs.csi.aws.com
+    volumeHandle: vol-064b83b91eb034e05
+    fsType: ext4
+---    
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: my-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 5Gi
+  volumeName: my-pv
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-deploy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-deploy
+  template:
+    metadata:
+      labels:
+        app: my-deploy
+    spec:
+      containers:
+        - name: my-deploy
+          image: mariadb:11
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MARIADB_ROOT_PASSWORD
+              value: "rootpassword"
+            - name: MARIADB_DATABASE
+              value: "modgarage_db"
+            - name: MARIADB_USER
+              value: "modgarage"
+            - name: MARIADB_PASSWORD
+              value: "modgarage123"
+          volumeMounts:
+            - name: db-storage
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: db-storage
+          persistentVolumeClaim:
+            claimName: my-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-deploy
+spec:
+  selector:
+    app: my-deploy
+  ports:
+    - port: 3306
+      targetPort: 3306
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-catalog
+  labels:
+    app: my-catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-catalog
+  template:
+    metadata:
+      name: my-catalog
+      labels:
+        app: my-catalog
+    spec:
+      containers:
+        - name: my-catalog
+          image: vedant4117g/modgarage-catalog:latest
+          ports:
+            - containerPort: 8081
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mods-catalog-svc
+spec:
+  selector:
+    app: my-catalog
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-request
+  labels:
+    app: my-request
+spec:
+  selector:
+    matchLabels:
+      app: my-request
+  replicas: 1
+  template:
+    metadata:
+      name: my-request
+      labels:
+        app: my-request
+    spec:
+      containers:
+        - name: my-request
+          image: vedant4117g/modgarage-request:latest
+          ports:
+            - containerPort: 8082
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mariadb://my-deploy:3306/modgarage_db"
+            - name: SPRING_DATASOURCE_USERNAME
+              value: "modgarage"
+            - name: SPRING_DATASOURCE_PASSWORD
+              value: "modgarage123"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: build-request-svc
+spec:
+  selector:
+    app: my-request
+  ports:
+    - port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-frontend
+  labels:
+    app: my-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-frontend
+  template:
+    metadata:
+      labels:
+        app: my-frontend
+    spec:
+      containers:
+        - name: my-frontend
+          image: vedant4117g/modgarage-frontend:latest
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-frontend
+spec:
+  selector:
+    app: my-frontend  
+  ports:
+    - port: 80
+      targetPort: 80
