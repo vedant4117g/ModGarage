@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: my-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: my-frontend
+                port:
+                  number: 80
+          - path: /api/catalog
+            pathType: Prefix
+            backend:
+              service:
+                name: mods-catalog-svc
+                port:
+                  number: 8081
+          - path: /api/request
+            pathType: Prefix
+            backend:
+              service:
+                name: build-request-svc
+                port:
+                  number: 8082
