@@ -11,7 +11,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
   csi:
     driver: ebs.csi.aws.com
-    volumeHandle: vol-064b83b91eb034e05
+    volumeHandle: vol-0e73c7a98d8bc6aae
     fsType: ext4
 ---    
 apiVersion: v1
@@ -29,21 +29,22 @@ spec:
   volumeName: my-pv
 ---
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
-  name: my-deploy
+  name: my-sts
 spec:
+  serviceName: "my-sts"
   replicas: 1
   selector:
     matchLabels:
-      app: my-deploy
+      app: my-sts
   template:
     metadata:
       labels:
-        app: my-deploy
+        app: my-sts
     spec:
       containers:
-        - name: my-deploy
+        - name: my-sts
           image: mariadb:11
           ports:
             - containerPort: 3306
@@ -56,6 +57,23 @@ spec:
               value: "modgarage"
             - name: MARIADB_PASSWORD
               value: "modgarage123"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+          readinessProbe:
+            tcpSocket:
+              port: 3306
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 3306
+            initialDelaySeconds: 30
+            periodSeconds: 15
           volumeMounts:
             - name: db-storage
               mountPath: /var/lib/mysql
@@ -67,10 +85,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: my-deploy
+  name: my-sts
 spec:
   selector:
-    app: my-deploy
+    app: my-sts
   ports:
     - port: 3306
       targetPort: 3306
@@ -97,6 +115,23 @@ spec:
           image: vedant4117g/modgarage-catalog:latest
           ports:
             - containerPort: 8081
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "384Mi"
+            limits:
+              cpu: "500m"
+              memory: "768Mi"
+          readinessProbe:
+            tcpSocket:
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8081
+            initialDelaySeconds: 30
+            periodSeconds: 15
 ---
 apiVersion: v1
 kind: Service
@@ -133,11 +168,28 @@ spec:
             - containerPort: 8082
           env:
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:mariadb://my-deploy:3306/modgarage_db"
+              value: "jdbc:mariadb://my-sts:3306/modgarage_db"
             - name: SPRING_DATASOURCE_USERNAME
               value: "modgarage"
             - name: SPRING_DATASOURCE_PASSWORD
               value: "modgarage123"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "384Mi"
+            limits:
+              cpu: "500m"
+              memory: "768Mi"
+          readinessProbe:
+            tcpSocket:
+              port: 8082
+            initialDelaySeconds: 45
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8082
+            initialDelaySeconds: 90
+            periodSeconds: 15
 ---
 apiVersion: v1
 kind: Service
@@ -171,6 +223,25 @@ spec:
           image: vedant4117g/modgarage-frontend:latest
           ports:
             - containerPort: 80
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 10              
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 30
+            periodSeconds: 15
 ---
 apiVersion: v1
 kind: Service
